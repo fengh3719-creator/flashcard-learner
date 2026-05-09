@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flashcard Learner - 背单词</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            margin-top: 4px;
+        }
+
+        .flashcard {
+            perspective: 1000px;
+            margin-bottom: 30px;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            min-height: 200px;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+
+        .card-inner.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            min-height: 200px;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 16px;
+            padding: 30px;
+        }
+
+        .card-front {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .card-back {
+            background: #f8f9fa;
+            transform: rotateY(180deg);
+            color: #333;
+        }
+
+        .word {
+            font-size: 36px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .meaning {
+            font-size: 24px;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .example {
+            font-size: 14px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .hint {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.8);
+            margin-top: 20px;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .buttons.show {
+            opacity: 1;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-know {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-no {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-next {
+            background: #667eea;
+            color: white;
+        }
+
+        .progress {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+
+        .nav-links {
+            margin-top: 30px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        .nav-links a {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+
+        .empty-state {
+            padding: 60px 20px;
+            color: #666;
+        }
+
+        .empty-state h3 {
+            margin-bottom: 10px;
+            color: #333;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎴 背单词</h1>
+        <p class="subtitle">间隔重复记忆 · 艾宾浩斯遗忘曲线</p>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-value" id="totalWords">0</div>
+                <div class="stat-label">单词总数</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="learnedWords">0</div>
+                <div class="stat-label">已学习</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="masteredWords">0</div>
+                <div class="stat-label">已掌握</div>
+            </div>
+        </div>
+
+        <div id="flashcardArea"></div>
+
+        <div class="progress">
+            <span id="progressText">学习进度</span>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <div class="nav-links">
+            <a href="#" onclick="showAllWords(); return false;">📖 单词库</a>
+            <a href="#" onclick="showAddWord(); return false;">➕ 添加单词</a>
+            <a href="#" onclick="location.reload(); return false;">🔄 重置</a>
+        </div>
+    </div>
+
+    <script>
+        const WORDS_KEY = 'flashcard_words';
+        const RECORDS_KEY = 'flashcard_records';
+
+        let words = [];
+        let records = {};
+        let currentIndex = 0;
+        let sessionWords = [];
+        let sessionIndex = 0;
+
+        // 间隔配置（天）
+        const INTERVALS = [1, 2, 4, 7, 15];
+
+        function loadData() {
+            words = JSON.parse(localStorage.getItem(WORDS_KEY) || '[]');
+            records = JSON.parse(localStorage.getItem(RECORDS_KEY) || '{}');
+
+            // 默认词库
+            if (words.length === 0) {
+                words = getDefaultWords();
+                saveWords();
+            }
+        }
+
+        function getDefaultWords() {
+            return [
+                { word: "algorithm", meaning: "算法", example: "The algorithm is efficient." },
+                { word: "variable", meaning: "变量", example: "x is a variable." },
+                { word: "function", meaning: "函数", example: "Define a function." },
+                { word: "loop", meaning: "循环", example: "For loop, while loop." },
+                { word: "array", meaning: "数组", example: "Create an array." },
+                { word: "dictionary", meaning: "字典", example: "Dict in Python." },
+                { word: "class", meaning: "类", example: "Define a class." },
+                { word: "object", meaning: "对象", example: "Create an object." },
+                { word: "inheritance", meaning: "继承", example: "Class inheritance." },
+                { word: "recursion", meaning: "递归", example: "Use recursion." },
+                { word: "stack", meaning: "栈", example: "Stack follows LIFO." },
+                { word: "queue", meaning: "队列", example: "Queue follows FIFO." },
+                { word: "linked list", meaning: "链表", example: "Singly linked list." },
+                { word: "tree", meaning: "树", example: "Binary tree structure." },
+                { word: "graph", meaning: "图", example: "Graph data structure." },
+                { word: "cache", meaning: "缓存", example: "Use cache to improve performance." },
+                { word: "thread", meaning: "线程", example: "Multi-thread processing." },
+                { word: "process", meaning: "进程", example: "Child process." },
+                { word: "deadlock", meaning: "死锁", example: "Avoid deadlock." },
+                { word: "complexity", meaning: "复杂度", example: "Time complexity." },
+                { word: "refactor", meaning: "重构", example: "Code refactoring." },
+                { word: "protocol", meaning: "协议", example: "HTTP protocol." },
+                { word: "endpoint", meaning: "端点", example: "API endpoint." },
+                { word: "repository", meaning: "仓库", example: "Git repository." },
+                { word: "branch", meaning: "分支", example: "Create a new branch." },
+                { word: "commit", meaning: "提交", example: "Git commit message." },
+                { word: "merge", meaning: "合并", example: "Merge branches." },
+                { word: "query", meaning: "查询", example: "Database query." },
+                { word: "index", meaning: "索引", example: "Database index." },
+                { word: "synchronize", meaning: "同步", example: "Synchronize threads." }
+            ];
+        }
+
+        function saveWords() {
+            localStorage.setItem(WORDS_KEY, JSON.stringify(words));
+        }
+
+        function saveRecords() {
+            localStorage.setItem(RECORDS_KEY, JSON.stringify(records));
+        }
+
+        function updateStats() {
+            const total = words.length;
+            const learned = Object.keys(records).length;
+            const mastered = Object.values(records).filter(r => r.level >= 4).length;
+
+            document.getElementById('totalWords').textContent = total;
+            document.getElementById('learnedWords').textContent = learned;
+            document.getElementById('masteredWords').textContent = mastered;
+        }
+
+        function getReviewWords() {
+            const now = new Date();
+            const reviewWords = [];
+
+            for (const word of words) {
+                if (!(word.word in records)) {
+                    reviewWords.push(word);
+                } else {
+                    const record = records[word.word];
+                    const nextReview = new Date(record.next_review);
+                    if (now >= nextReview) {
+                        reviewWords.push(word);
+                    }
+                }
+            }
+            return reviewWords;
+        }
+
+        function updateRecord(wordKey, known) {
+            const now = new Date();
+
+            if (!(wordKey in records)) {
+                records[wordKey] = { level: 0, next_review: now.toISOString(), history: [] };
+            }
+
+            const record = records[wordKey];
+            record.history.push({ time: now.toISOString(), known });
+
+            if (known) {
+                record.level = Math.min(record.level + 1, INTERVALS.length - 1);
+            } else {
+                record.level = 0;
+            }
+
+            const interval = INTERVALS[record.level];
+            const nextReview = new Date(now.getTime() + interval * 24 * 60 * 60 * 1000);
+            record.next_review = nextReview.toISOString();
+
+            saveRecords();
+        }
+
+        function showCard(word, index, total) {
+            const area = document.getElementById('flashcardArea');
+            area.innerHTML = `
+                <div class="flashcard">
+                    <div class="card-inner" id="cardInner" onclick="flipCard()">
+                        <div class="card-front">
+                            <div class="word">${word.word}</div>
+                            <div class="hint">点击查看答案</div>
+                        </div>
+                        <div class="card-back">
+                            <div class="meaning">${word.meaning}</div>
+                            <div class="example">${word.example}</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="buttons" id="actionButtons">
+                    <button class="btn btn-no" onclick="handleKnow(false)">不认识</button>
+                    <button class="btn btn-know" onclick="handleKnow(true)">认识 ✓</button>
+                </div>
+                <div class="progress">${index + 1} / ${total}</div>
+            `;
+            area.classList.add('fade-in');
+        }
+
+        function showEmptyState() {
+            const area = document.getElementById('flashcardArea');
+            area.innerHTML = `
+                <div class="empty-state">
+                    <h3>🎉 太棒了！</h3>
+                    <p>今天没有需要复习的单词了！</p>
+                    <p style="margin-top: 10px;">明天再来或者添加新单词~</p>
+                </div>
+            `;
+            document.querySelector('.buttons').classList.remove('show');
+        }
+
+        function flipCard() {
+            const card = document.getElementById('cardInner');
+            card.classList.toggle('flipped');
+            document.getElementById('actionButtons').classList.add('show');
+        }
+
+        function handleKnow(known) {
+            const word = sessionWords[sessionIndex];
+            updateRecord(word.word, known);
+            sessionIndex++;
+            nextCard();
+        }
+
+        function nextCard() {
+            updateStats();
+
+            if (sessionIndex >= sessionWords.length) {
+                showEmptyState();
+                document.querySelector('.progress-fill').style.width = '100%';
+                return;
+            }
+
+            const progress = (sessionIndex / sessionWords.length) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+
+            showCard(sessionWords[sessionIndex], sessionIndex, sessionWords.length);
+        }
+
+        function startSession() {
+            sessionWords = getReviewWords();
+            if (sessionWords.length === 0) {
+                showEmptyState();
+                return;
+            }
+            // 随机打乱
+            sessionWords.sort(() => Math.random() - 0.5);
+            // 限制本次学习数量
+            if (sessionWords.length > 10) {
+                sessionWords = sessionWords.slice(0, 10);
+            }
+            sessionIndex = 0;
+            nextCard();
+        }
+
+        function showAllWords() {
+            const area = document.getElementById('flashcardArea');
+            let html = '<div style="text-align: left; max-height: 400px; overflow-y: auto;">';
+            html += '<h3 style="margin-bottom: 15px;">📖 单词库</h3>';
+            html += '<table style="width: 100%; border-collapse: collapse;">';
+            html += '<tr style="background: #f0f0f0;"><th style="padding: 8px; text-align: left;">单词</th><th style="padding: 8px; text-align: left;">释义</th></tr>';
+
+            for (const w of words) {
+                const status = records[w.word] ? (records[w.word].level >= 4 ? '✅' : '📝') : '⬜';
+                html += `<tr style="border-bottom: 1px solid #eee;">
+                    <td style="padding: 8px;">${status} ${w.word}</td>
+                    <td style="padding: 8px; color: #666;">${w.meaning}</td>
+                </tr>`;
+            }
+            html += '</table></div>';
+            html += '<button class="btn btn-next" onclick="startSession()" style="margin-top: 20px;">开始学习</button>';
+            area.innerHTML = html;
+            area.classList.add('fade-in');
+        }
+
+        function showAddWord() {
+            const area = document.getElementById('flashcardArea');
+            area.innerHTML = `
+                <div style="text-align: left;">
+                    <h3 style="margin-bottom: 15px;">➕ 添加新单词</h3>
+                    <div style="margin-bottom: 15px;">
+                        <input type="text" id="newWord" placeholder="单词" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px;">
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <input type="text" id="newMeaning" placeholder="释义" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px;">
+                    </div>
+                    <div style="margin-bottom: 15px;">
+                        <input type="text" id="newExample" placeholder="例句（可选）" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px;">
+                    </div>
+                    <button class="btn btn-know" onclick="addWord()" style="width: 100%;">添加</button>
+                </div>
+            `;
+            area.classList.add('fade-in');
+        }
+
+        function addWord() {
+            const word = document.getElementById('newWord').value.trim();
+            const meaning = document.getElementById('newMeaning').value.trim();
+            const example = document.getElementById('newExample').value.trim() || '例句';
+
+            if (!word || !meaning) {
+                alert('单词和释义不能为空');
+                return;
+            }
+
+            if (words.some(w => w.word === word)) {
+                alert('单词已存在');
+                return;
+            }
+
+            words.push({ word, meaning, example });
+            saveWords();
+            updateStats();
+            alert('添加成功！');
+            startSession();
+        }
+
+        // 初始化
+        loadData();
+        updateStats();
+        startSession();
+    </script>
+</body>
+</html>
